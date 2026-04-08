@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>서울 어디갈까</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Noto Sans KR', sans-serif; background: #f8f7f4; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 600px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 600; color: #1a1a1a; margin-bottom: 6px; }
+  .sub { font-size: 14px; color: #888; margin-bottom: 2rem; }
+
+  .api-box { background: #fff; border: 1px solid #e5e5e5; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .api-box label { font-size: 12px; color: #888; font-weight: 500; display: block; margin-bottom: 6px; }
+  .api-box input { width: 100%; padding: 9px 12px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 13px; color: #333; background: #fafafa; }
+  .api-box p { font-size: 11px; color: #aaa; margin-top: 6px; }
+  .api-box a { color: #666; }
+
+  .section-label { font-size: 12px; color: #888; font-weight: 500; margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.5rem; }
+  .chip { padding: 7px 16px; border-radius: 999px; border: 1px solid #ddd; font-size: 13px; cursor: pointer; background: #fff; color: #444; transition: all .15s; user-select: none; }
+  .chip.on { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .input-row { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+  .input-row input { flex: 1; padding: 11px 14px; border: 1px solid #ddd; border-radius: 10px; font-size: 14px; background: #fff; color: #333; }
+  .input-row input:focus { outline: none; border-color: #999; }
+  .btn { padding: 11px 20px; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; background: #1a1a1a; color: #fff; font-weight: 600; white-space: nowrap; transition: opacity .15s; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .result { margin-top: 0.5rem; }
+  .card { background: #fff; border: 1px solid #ebebeb; border-radius: 14px; padding: 1.1rem 1.25rem; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 3px 10px; border-radius: 999px; font-weight: 600; }
+  .badge-cafe { background: #e1f5ee; color: #0f6e56; }
+  .badge-food { background: #faece7; color: #993c1d; }
+  .badge-shop { background: #eeedfe; color: #534ab7; }
+  .card-name { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  .card-area { font-size: 12px; color: #aaa; margin-left: auto; }
+  .card-desc { font-size: 13px; color: #555; line-height: 1.7; margin-bottom: 8px; }
+  .card-why { font-size: 12px; color: #999; font-style: italic; margin-bottom: 8px; }
+  .card-tip { font-size: 12px; color: #666; padding: 8px 12px; background: #f8f7f4; border-radius: 8px; }
+
+  .loading { display: flex; align-items: center; gap: 8px; padding: 1.2rem 0; color: #999; font-size: 14px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #ccc; animation: blink 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: .2s; }
+  .dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+  .err { font-size: 13px; color: #c0392b; padding: 12px; background: #fdf0ef; border-radius: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>서울 어디갈까 🗺️</h1>
+  <p class="sub">조건 골라보면 AI가 딱 맞는 서울 장소를 추천해드려요</p>
+
+  <div class="api-box">
+    <label>Anthropic API Key</label>
+    <input type="password" id="apikey" placeholder="sk-ant-..." />
+    <p>키는 브라우저에만 저장되고 외부로 전송되지 않아요. <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>에서 발급</p>
+  </div>
+
+  <div class="section-label">어떤 분위기?</div>
+  <div class="chips" id="mood">
+    <div class="chip" data-v="조용한">조용한</div>
+    <div class="chip" data-v="힙한">힙한</div>
+    <div class="chip" data-v="아늑한">아늑한</div>
+    <div class="chip" data-v="뷰맛집">뷰맛집</div>
+    <div class="chip" data-v="레트로">레트로</div>
+    <div class="chip" data-v="사진맛집">사진맛집</div>
+    <div class="chip" data-v="자연친화적">자연친화적</div>
+  </div>
+
+  <div class="section-label">어느 동네?</div>
+  <div class="chips" id="area">
+    <div class="chip" data-v="홍대·합정">홍대·합정</div>
+    <div class="chip" data-v="성수">성수</div>
+    <div class="chip" data-v="이태원·한남">이태원·한남</div>
+    <div class="chip" data-v="연남동">연남동</div>
+    <div class="chip" data-v="종로·북촌">종로·북촌</div>
+    <div class="chip" data-v="망원·상수">망원·상수</div>
+    <div class="chip" data-v="어디든">어디든</div>
+  </div>
+
+  <div class="section-label">무엇을?</div>
+  <div class="chips" id="type">
+    <div class="chip" data-v="카페">카페</div>
+    <div class="chip" data-v="식당">식당</div>
+    <div class="chip" data-v="소품샵">소품샵</div>
+    <div class="chip" data-v="브런치">브런치</div>
+    <div class="chip" data-v="베이커리">베이커리</div>
+    <div class="chip" data-v="서점">서점</div>
+    <div class="chip" data-v="바·술집">바·술집</div>
+  </div>
+
+  <div class="input-row">
+    <input id="extra" type="text" placeholder="추가 요청 (예: 혼자 가요, 블로그 글감, 강아지 동반, 주차 가능)">
+    <button class="btn" id="btn" onclick="go()">추천받기 →</button>
+  </div>
+
+  <div id="result" class="result"></div>
+</div>
+
+<script>
+const sel = {};
+document.querySelectorAll('.chips').forEach(g => {
+  g.querySelectorAll('.chip').forEach(c => {
+    c.onclick = () => {
+      const key = g.id;
+      if (!sel[key]) sel[key] = [];
+      if (c.classList.toggle('on')) { sel[key].push(c.dataset.v); }
+      else { sel[key] = sel[key].filter(v => v !== c.dataset.v); }
+    };
+  });
+});
+
+async function go() {
+  const apiKey = document.getElementById('apikey').value.trim();
+  if (!apiKey) { alert('API 키를 먼저 입력해주세요!'); return; }
+
+  const btn = document.getElementById('btn');
+  const extra = document.getElementById('extra').value;
+  const out = document.getElementById('result');
+
+  const mood = (sel.mood || []).join(', ') || '제한 없음';
+  const area = (sel.area || []).join(', ') || '서울 어디든';
+  const type = (sel.type || []).join(', ') || '카페, 식당, 소품샵';
+
+  btn.disabled = true;
+  out.innerHTML = `<div class="loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>AI가 고르는 중...</span></div>`;
+
+  const prompt = `너는 서울 로컬 맛집·카페·소품샵 전문 큐레이터야. 아래 조건에 맞는 서울 장소 3곳을 추천해줘.
+
+조건:
+- 분위기: ${mood}
+- 동네: ${area}
+- 유형: ${type}
+- 추가 요청: ${extra || '없음'}
+
+실제로 존재하는 유명한 곳으로만 추천해줘. 아래 JSON 배열만 출력해. 코드블록이나 설명 없이 순수 JSON만:
+[
+  {
+    "name": "장소 이름",
+    "type": "카페",
+    "area": "성수",
+    "desc": "장소 특징 2~3문장. 분위기, 대표 메뉴, 공간 특성 등 구체적으로.",
+    "tip": "실용적인 방문 팁 1줄. 웨이팅, 추천 메뉴, 방문 시간대 등.",
+    "why": "이 조건에 이 장소를 고른 이유 1줄."
+  }
+]`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1500,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+
+    const data = await res.json();
+    let text = (data.content || []).map(i => i.text || '').join('').trim();
+    text = text.replace(/```[\w]*\n?/g, '').replace(/```/g, '').trim();
+
+    const places = JSON.parse(text);
+    const color = t => ['카페', '베이커리'].includes(t) ? 'cafe' : ['소품샵', '서점'].includes(t) ? 'shop' : 'food';
+
+    out.innerHTML = places.map(p => `
+      <div class="card">
+        <div class="card-head">
+          <span class="badge badge-${color(p.type)}">${p.type}</span>
+          <span class="card-name">${p.name}</span>
+          <span class="card-area">${p.area}</span>
+        </div>
+        <p class="card-desc">${p.desc}</p>
+        ${p.why ? `<p class="card-why">"${p.why}"</p>` : ''}
+        <div class="card-tip">💡 ${p.tip}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    out.innerHTML = `<div class="err">오류: ${e.message}</div>`;
+  }
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
